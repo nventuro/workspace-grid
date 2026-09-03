@@ -28,8 +28,10 @@ const MESSAGE_TIMEOUT = 2000;
 // further changes, the names last written are checked and written again.
 const NAMES_SETTLE_TIME = 250;
 
-// The popup is drawn in the middle of the screen with cells this size.
+// The popup is drawn in the middle of the screen with cells this size. Themes
+// round the cells into circles unless the radius is set here.
 const POPUP_CELL_SIZE = 40;
+const POPUP_CELL_RADIUS = 4;
 const POPUP_FONT_SIZE = '16pt';
 
 const DIRECTIONS = {
@@ -302,7 +304,7 @@ function redisplayOsdAsGrid() {
             let index = r * columns + c;
             let cell = new St.Bin({
                 style_class: 'workspace-switch-osd-indicator',
-                style: `width: ${POPUP_CELL_SIZE}px; height: ${POPUP_CELL_SIZE}px;`,
+                style: `width: ${POPUP_CELL_SIZE}px; height: ${POPUP_CELL_SIZE}px; border-radius: ${POPUP_CELL_RADIUS}px;`,
             });
             if (index >= count)
                 cell.opacity = 0;
