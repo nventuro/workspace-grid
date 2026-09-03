@@ -2,7 +2,8 @@
 """Installs the workspace grid on this Cinnamon desktop: links the extension,
 the panel applet and the rename script into place, swaps the
 workspace-grid@hernejj applet for the indicator, enables the extension and
-adds the rename and Expo shortcuts. Safe to run more than once."""
+adds the rename and Expo shortcuts. Safe to run more than once. Cinnamon's
+default Ctrl+Alt+Delete (log out) is unbound to make room for the removal key."""
 import os
 import re
 import subprocess
@@ -72,6 +73,12 @@ if old or not has_indicator:
             time.sleep(0.2)
         subprocess.run(["gsettings", "set", WM_SCHEMA, "num-workspaces", str(count)], check=True)
         print(f"workspace count restored to {count}")
+
+media_keys = Gio.Settings.new("org.cinnamon.desktop.keybindings.media-keys")
+logout = media_keys.get_strv("logout")
+if "<Control><Alt>Delete" in logout:
+    media_keys.set_strv("logout", [b for b in logout if b != "<Control><Alt>Delete"])
+    print("unbound Ctrl+Alt+Delete from Log out; the grid uses it")
 
 extensions = cinnamon.get_strv("enabled-extensions")
 if EXTENSION not in extensions:

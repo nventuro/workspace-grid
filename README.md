@@ -12,6 +12,8 @@ Cinnamon lays workspaces out in a single row. This adds:
 - the grid drawn in the workspace popup and on the panel
 - every new workspace named "new workspace", and a shortcut to rename the
   current one
+- a single workspace at login; the grid is rebuilt from there with the push
+  keys (a Cinnamon restart within the session keeps it)
 
 ## Keys
 
@@ -22,20 +24,25 @@ Cinnamon lays workspaces out in a single row. This adds:
 | Ctrl+Alt+Super+Arrow | move, adding a row or column when at the bottom or right edge |
 | Ctrl+Alt+Shift+Super+Arrow | same, carrying the focused window |
 | Ctrl+Alt+Space | show the grid popup |
+| Ctrl+Alt+Delete | remove the row or column you're in, whichever is empty; both from the bottom-right corner |
 | Ctrl+Alt+N | rename the current workspace |
 | Ctrl+Alt+E | Expo: Insert adds a workspace, Delete removes the selected one, Esc closes |
 
-Removing a workspace is Cinnamon's own (Expo, or the switcher menu) and
-removes exactly one, so the grid reflows to stay a full rectangle.
+Ctrl+Alt+Delete tries the row first, then the column, and only removes
+one with no windows on any of its workspaces. Otherwise the popup names the
+workspaces that have windows. Cinnamon's own removal (Expo's Delete) still
+works but removes exactly one workspace, so the grid reflows to stay a full
+rectangle.
 
 ## Install
 
 Clone on the Cinnamon machine and run `python3 setup.py`. It symlinks the
 extension, the panel applet and the rename script into place, replaces the
 `workspace-grid@hernejj` applet with the indicator if present, enables the
-extension and adds the shortcuts. Cinnamon picks everything up live; if a key
-doesn't respond, restart Cinnamon (Alt+F2, `r`, Enter). The rename dialog
-needs `zenity`.
+extension, adds the shortcuts and unbinds Cinnamon's default Ctrl+Alt+Delete
+(log out, still available from the menu). Cinnamon picks everything up live;
+if a key doesn't respond, restart Cinnamon (Alt+F2, `r`, Enter). The rename
+dialog needs `zenity`.
 
 ### Without the script
 
@@ -51,8 +58,10 @@ and `rename-workspace` into `~/bin/` (executable). Then in System Settings:
   Ctrl+Alt+N and
   `dbus-send --session --dest=org.Cinnamon --type=method_call /org/Cinnamon org.Cinnamon.ShowExpo`
   on Ctrl+Alt+E
+- Keyboard, Shortcuts, System: clear the "Log out" binding so Ctrl+Alt+Delete
+  is free
 
-Keys and the initial width are constants at the top of
+Keys and the popup's cell and text size are constants at the top of
 `workspace-grid@nventuro/extension.js`.
 
 ## Layout

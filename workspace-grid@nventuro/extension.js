@@ -1,3 +1,4 @@
+const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const Meta = imports.gi.Meta;
@@ -7,7 +8,6 @@ const Main = imports.ui.main;
 const WorkspaceOsd = imports.ui.workspaceOsd;
 
 const UUID = 'workspace-grid@nventuro';
-const INITIAL_COLUMNS = 2;
 const NEW_WORKSPACE_NAME = 'new workspace';
 
 // Ctrl+Alt+arrows move within the grid. These keep going past its edge: down
@@ -17,6 +17,14 @@ const PUSH_MODIFIERS = '<Control><Alt><Super>';
 const PUSH_WINDOW_MODIFIERS = '<Control><Alt><Shift><Super>';
 // Shows the grid popup without switching workspace.
 const SHOW_GRID_KEY = '<Control><Alt>space';
+// Removes the current row, column, or both from the bottom-right corner,
+// whichever has no windows; refuses with a message in the popup otherwise.
+const REMOVE_KEY = '<Control><Alt>Delete';
+const MESSAGE_TIMEOUT = 2000;
+
+// The popup is drawn in the middle of the screen with cells this size.
+const POPUP_CELL_SIZE = 40;
+const POPUP_FONT_SIZE = '16pt';
 
 const DIRECTIONS = {
     Up: [-1, 0],
@@ -25,9 +33,11 @@ const DIRECTIONS = {
     Right: [0, 1],
 };
 
-const STATE_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), UUID, 'state.json']);
+// Kept in the runtime dir so it lasts for the login session only: a Cinnamon
+// restart keeps the grid, a fresh login starts over with one workspace.
+const STATE_FILE = GLib.build_filenamev([GLib.get_user_runtime_dir(), UUID + '.json']);
 
-let columns = INITIAL_COLUMNS;
+let columns = 1;
 let wmSettings = null;
 let signals = [];
 let namingSuppressed = false;
@@ -39,14 +49,23 @@ function loadState() {
         let state = JSON.parse(ByteArray.toString(bytes));
         if (Number.isInteger(state.columns) && state.columns > 0)
             columns = state.columns;
+        return true;
     } catch (e) {
-        // No state yet, or unreadable state: start from the initial width.
+        return false;
     }
 }
 
 function saveState() {
-    GLib.mkdir_with_parents(GLib.path_get_dirname(STATE_FILE), 0o755);
     GLib.file_set_contents(STATE_FILE, JSON.stringify({ columns }));
+}
+
+function resetToOneWorkspace() {
+    let manager = global.workspace_manager;
+    manager.get_workspace_by_index(0).activate(global.get_current_time());
+    while (manager.n_workspaces > 1)
+        manager.remove_workspace(manager.get_workspace_by_index(manager.n_workspaces - 1), global.get_current_time());
+    wmSettings.set_strv('workspace-names', []);
+    columns = 1;
 }
 
 function applyLayout() {
@@ -142,15 +161,99 @@ function pushWorkspace(key, withWindow) {
     goTo(manager.get_workspace_by_index(row * columns + column), withWindow);
 }
 
+function hasWindows(workspace) {
+    return workspace.list_windows().some(window => Main.isInteresting(window) && !window.is_on_all_workspaces());
+}
+
+// Shows a message in the workspace popup, over the grid, for longer than a
+// workspace switch would.
+function showMessage(text) {
+    let timeout = WorkspaceOsd.DISPLAY_TIMEOUT;
+    WorkspaceOsd.DISPLAY_TIMEOUT = MESSAGE_TIMEOUT;
+    Main.wm.showWorkspaceOSD();
+    let index = global.workspace_manager.get_active_workspace_index();
+    for (let osd of Object.values(Main.wm._workspaceOsds)) {
+        if (osd)
+            osd.display(index, text);
+    }
+    WorkspaceOsd.DISPLAY_TIMEOUT = timeout;
+}
+
+function removeRowOrColumn() {
+    let manager = global.workspace_manager;
+    completeLastRow();
+    let rows = rowCount();
+    let index = manager.get_active_workspace_index();
+    let row = Math.floor(index / columns);
+    let column = index % columns;
+    if (rows === 1 && columns === 1) {
+        showMessage('This is the only workspace');
+        return;
+    }
+
+    let rowIndices = [];
+    for (let c = 0; c < columns; c++)
+        rowIndices.push(row * columns + c);
+    let columnIndices = [];
+    for (let r = 0; r < rows; r++)
+        columnIndices.push(r * columns + column);
+    let occupied = indices => indices.filter(i => hasWindows(manager.get_workspace_by_index(i)));
+    let rowFree = rows > 1 && occupied(rowIndices).length === 0;
+    let columnFree = columns > 1 && occupied(columnIndices).length === 0;
+
+    let removeRow = false;
+    let removeColumn = false;
+    if (rowFree && columnFree && row === rows - 1 && column === columns - 1)
+        removeRow = removeColumn = true;
+    else if (rowFree)
+        removeRow = true;
+    else if (columnFree)
+        removeColumn = true;
+    else {
+        let blocking = [...new Set(occupied([...rowIndices, ...columnIndices]))];
+        showMessage('Open windows in ' + blocking.map(i => Main.getWorkspaceName(i)).join(', '));
+        return;
+    }
+
+    // Move to the cell that takes this one's place before anything goes.
+    let stayRow = removeRow ? (row === rows - 1 ? row - 1 : row + 1) : row;
+    let stayColumn = removeColumn ? (column === columns - 1 ? column - 1 : column + 1) : column;
+    manager.get_workspace_by_index(stayRow * columns + stayColumn).activate(global.get_current_time());
+
+    let removing = new Set();
+    if (removeRow)
+        rowIndices.forEach(i => removing.add(i));
+    if (removeColumn)
+        columnIndices.forEach(i => removing.add(i));
+    let names = wmSettings.get_strv('workspace-names');
+    while (names.length < manager.n_workspaces)
+        names.push('');
+    for (let i of [...removing].sort((a, b) => b - a)) {
+        manager.remove_workspace(manager.get_workspace_by_index(i), global.get_current_time());
+        names.splice(i, 1);
+    }
+    wmSettings.set_strv('workspace-names', names);
+
+    if (removeColumn)
+        columns -= 1;
+    applyLayout();
+    saveState();
+}
+
 // Replaces the workspace popup's single row of indicators with the grid.
 // Cells past the last workspace stay invisible so the grid keeps its shape.
 function redisplayOsdAsGrid() {
     if (!this._activeWorkspaceName)
         return;
 
+    this.y_align = Clutter.ActorAlign.CENTER;
+
     if (this._label !== null)
         this._label.destroy();
-    this._label = new St.Label({ text: this._activeWorkspaceName });
+    this._label = new St.Label({
+        text: this._activeWorkspaceName,
+        style: `font-size: ${POPUP_FONT_SIZE};`,
+    });
     this._labelBin.set_child(this._label);
 
     this._list.destroy_all_children();
@@ -160,7 +263,10 @@ function redisplayOsdAsGrid() {
         let column = new St.BoxLayout({ vertical: true });
         for (let r = 0; r < rows; r++) {
             let index = r * columns + c;
-            let cell = new St.Bin({ style_class: 'workspace-switch-osd-indicator' });
+            let cell = new St.Bin({
+                style_class: 'workspace-switch-osd-indicator',
+                style: `width: ${POPUP_CELL_SIZE}px; height: ${POPUP_CELL_SIZE}px;`,
+            });
             if (index >= count)
                 cell.opacity = 0;
             else if (index === this._activeWorkspaceIndex)
@@ -180,7 +286,10 @@ function init(metadata) {
 
 function enable() {
     wmSettings = new Gio.Settings({ schema_id: 'org.cinnamon.desktop.wm.preferences' });
-    loadState();
+    if (!loadState()) {
+        resetToOneWorkspace();
+        saveState();
+    }
     applyLayout();
     signals.push(global.workspace_manager.connect('workspace-added', onWorkspaceAdded));
 
@@ -193,6 +302,7 @@ function enable() {
             () => pushWorkspace(key, true));
     }
     Main.keybindingManager.addHotKey('workspace-grid-show', SHOW_GRID_KEY, () => Main.wm.showWorkspaceOSD());
+    Main.keybindingManager.addHotKey('workspace-grid-remove', REMOVE_KEY, removeRowOrColumn);
 
     originalOsdRedisplay = WorkspaceOsd.WorkspaceOsd.prototype._redisplay;
     WorkspaceOsd.WorkspaceOsd.prototype._redisplay = redisplayOsdAsGrid;
@@ -203,6 +313,7 @@ function disable() {
         WorkspaceOsd.WorkspaceOsd.prototype._redisplay = originalOsdRedisplay;
         originalOsdRedisplay = null;
     }
+    Main.keybindingManager.removeHotKey('workspace-grid-remove');
     Main.keybindingManager.removeHotKey('workspace-grid-show');
     for (let key in DIRECTIONS) {
         Main.keybindingManager.removeHotKey(`workspace-grid-push-${key}`);
