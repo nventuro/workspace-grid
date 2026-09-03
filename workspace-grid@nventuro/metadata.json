@@ -1,0 +1,6 @@
+{
+  "uuid": "workspace-grid@nventuro",
+  "name": "Workspace grid",
+  "description": "Workspace grid that grows by rows and columns, with Ctrl+Alt+Up/Down navigation and the grid in the workspace popup",
+  "cinnamon-version": ["5.4"]
+}
