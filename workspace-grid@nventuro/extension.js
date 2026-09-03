@@ -30,7 +30,8 @@ const NAMES_SETTLE_TIME = 250;
 
 // The popup is drawn in the middle of the screen with cells this size. Themes
 // round the cells into circles unless the radius is set here.
-const POPUP_CELL_SIZE = 40;
+const POPUP_CELL_WIDTH = 64;
+const POPUP_CELL_HEIGHT = 36;
 const POPUP_CELL_RADIUS = 4;
 const POPUP_FONT_SIZE = '16pt';
 
@@ -304,7 +305,7 @@ function redisplayOsdAsGrid() {
             let index = r * columns + c;
             let cell = new St.Bin({
                 style_class: 'workspace-switch-osd-indicator',
-                style: `width: ${POPUP_CELL_SIZE}px; height: ${POPUP_CELL_SIZE}px; border-radius: ${POPUP_CELL_RADIUS}px;`,
+                style: `width: ${POPUP_CELL_WIDTH}px; height: ${POPUP_CELL_HEIGHT}px; border-radius: ${POPUP_CELL_RADIUS}px;`,
             });
             if (index >= count)
                 cell.opacity = 0;
