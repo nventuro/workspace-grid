@@ -1,8 +1,5 @@
-const Gio = imports.gi.Gio;
 const St = imports.gi.St;
 const Applet = imports.ui.applet;
-const Main = imports.ui.main;
-const Tooltips = imports.ui.tooltips;
 
 // Draws the workspace grid as Muffin lays it out, one cell per workspace,
 // assuming workspaces fill rows left to right, Cinnamon's reading order.
@@ -12,13 +9,11 @@ class WorkspaceGridIndicator extends Applet.Applet {
         this.actor.set_style_class_name('workspace-switcher');
         this._cells = [];
         this._signals = [];
-        this._wmSettings = new Gio.Settings({ schema_id: 'org.cinnamon.desktop.wm.preferences' });
 
         let manager = global.workspace_manager;
         this._connect(global.window_manager, 'switch-workspace', () => this._highlight());
         for (let name of ['notify::n-workspaces', 'workspaces-reordered', 'notify::layout-columns', 'notify::layout-rows'])
             this._connect(manager, name, () => this._rebuild());
-        this._connect(this._wmSettings, 'changed::workspace-names', () => this._rebuild());
         this._rebuild();
     }
 
@@ -58,11 +53,10 @@ class WorkspaceGridIndicator extends Applet.Applet {
             let column = new St.BoxLayout({ vertical: true });
             for (let r = 0; r < rows; r++) {
                 let index = r * columns + c;
-                let cell = new St.Button({ style_class: 'workspace-button', reactive: index < count });
+                let cell = new St.Button({ style_class: 'workspace-button', reactive: index < count, track_hover: false });
                 cell.set_size(width, height);
                 if (index < count) {
                     cell.connect('clicked', () => manager.get_workspace_by_index(index).activate(global.get_current_time()));
-                    new Tooltips.Tooltip(cell, Main.getWorkspaceName(index));
                 } else {
                     cell.opacity = 0;
                 }
