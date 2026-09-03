@@ -21,6 +21,12 @@ const SHOW_GRID_KEY = '<Control><Alt>space';
 // whichever has no windows; refuses with a message in the popup otherwise.
 const REMOVE_KEY = '<Control><Alt>Delete';
 const MESSAGE_TIMEOUT = 2000;
+// Muffin mirrors every change to the workspace names into the root window's
+// _NET_DESKTOP_NAMES property and, one X round trip later, applies whatever the
+// property holds back to the setting, index by index. Names changed again in
+// between are overwritten by that echo, so once this long has passed without
+// further changes, the names last written are checked and written again.
+const NAMES_SETTLE_TIME = 250;
 
 // The popup is drawn in the middle of the screen with cells this size.
 const POPUP_CELL_SIZE = 40;
@@ -42,6 +48,8 @@ let wmSettings = null;
 let signals = [];
 let namingSuppressed = false;
 let originalOsdRedisplay = null;
+let writtenNames = null;
+let rewriteNamesId = 0;
 
 function loadState() {
     try {
@@ -64,7 +72,7 @@ function resetToOneWorkspace() {
     manager.get_workspace_by_index(0).activate(global.get_current_time());
     while (manager.n_workspaces > 1)
         manager.remove_workspace(manager.get_workspace_by_index(manager.n_workspaces - 1), global.get_current_time());
-    wmSettings.set_strv('workspace-names', []);
+    writeNames([]);
     columns = 1;
 }
 
@@ -76,13 +84,43 @@ function rowCount() {
     return Math.ceil(global.workspace_manager.n_workspaces / columns);
 }
 
+// The setting padded or cut to one entry per workspace: it may be shorter, and
+// entries left past the end would otherwise name the next workspaces added.
+function currentNames() {
+    let names = wmSettings.get_strv('workspace-names');
+    let count = global.workspace_manager.n_workspaces;
+    while (names.length < count)
+        names.push('');
+    names.splice(count);
+    return names;
+}
+
+function writeNames(names) {
+    wmSettings.set_strv('workspace-names', names);
+    writtenNames = names.slice();
+    if (rewriteNamesId)
+        GLib.source_remove(rewriteNamesId);
+    rewriteNamesId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, NAMES_SETTLE_TIME, rewriteNames);
+}
+
+function rewriteNames() {
+    rewriteNamesId = 0;
+    let names = wmSettings.get_strv('workspace-names');
+    if (names.length !== writtenNames.length || names.some((name, i) => name !== writtenNames[i]))
+        writeNames(writtenNames);
+    return GLib.SOURCE_REMOVE;
+}
+
 function appendWorkspace() {
     global.workspace_manager.append_new_workspace(false, global.get_current_time());
 }
 
 function onWorkspaceAdded(manager, index) {
-    if (!namingSuppressed)
-        Main.setWorkspaceName(index, NEW_WORKSPACE_NAME);
+    if (namingSuppressed)
+        return;
+    let names = currentNames();
+    names[index] = NEW_WORKSPACE_NAME;
+    writeNames(names);
 }
 
 // A workspace added outside the grid leaves the last row incomplete.
@@ -102,9 +140,7 @@ function addColumn() {
     let manager = global.workspace_manager;
     let rows = rowCount();
     let oldCount = manager.n_workspaces;
-    let names = wmSettings.get_strv('workspace-names');
-    while (names.length < oldCount)
-        names.push('');
+    let names = currentNames();
 
     namingSuppressed = true;
     for (let r = 0; r < rows; r++) {
@@ -121,7 +157,7 @@ function addColumn() {
         manager.reorder_workspace(manager.get_workspace_by_index(from), to);
         names.splice(to, 0, names.splice(from, 1)[0]);
     }
-    wmSettings.set_strv('workspace-names', names);
+    writeNames(names);
 
     columns += 1;
     applyLayout();
@@ -225,19 +261,20 @@ function removeRowOrColumn() {
         rowIndices.forEach(i => removing.add(i));
     if (removeColumn)
         columnIndices.forEach(i => removing.add(i));
-    let names = wmSettings.get_strv('workspace-names');
-    while (names.length < manager.n_workspaces)
-        names.push('');
+    let names = currentNames();
     for (let i of [...removing].sort((a, b) => b - a)) {
         manager.remove_workspace(manager.get_workspace_by_index(i), global.get_current_time());
         names.splice(i, 1);
     }
-    wmSettings.set_strv('workspace-names', names);
+    writeNames(names);
 
     if (removeColumn)
         columns -= 1;
     applyLayout();
     saveState();
+    // The popup that came up when the active workspace moved still shows the
+    // grid from before the removals.
+    Main.wm.showWorkspaceOSD();
 }
 
 // Replaces the workspace popup's single row of indicators with the grid.
@@ -309,6 +346,10 @@ function enable() {
 }
 
 function disable() {
+    if (rewriteNamesId) {
+        GLib.source_remove(rewriteNamesId);
+        rewriteNamesId = 0;
+    }
     if (originalOsdRedisplay) {
         WorkspaceOsd.WorkspaceOsd.prototype._redisplay = originalOsdRedisplay;
         originalOsdRedisplay = null;
