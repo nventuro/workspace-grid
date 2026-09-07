@@ -1,3 +1,4 @@
+const Clutter = imports.gi.Clutter;
 const St = imports.gi.St;
 const Applet = imports.ui.applet;
 
@@ -53,10 +54,18 @@ class WorkspaceGridIndicator extends Applet.Applet {
             let column = new St.BoxLayout({ vertical: true });
             for (let r = 0; r < rows; r++) {
                 let index = r * columns + c;
+                // Hover tracking stays off to keep the theme's hover highlight away, and
+                // St.Button only reports a click while it tracks the pointer as hovering,
+                // so the release is handled directly. Letting it propagate lets the button
+                // drop the pointer grab it takes on press.
                 let cell = new St.Button({ style_class: 'workspace-button', reactive: index < count, track_hover: false });
                 cell.set_size(width, height);
                 if (index < count) {
-                    cell.connect('clicked', () => manager.get_workspace_by_index(index).activate(global.get_current_time()));
+                    cell.connect('button-release-event', (actor, event) => {
+                        if (event.get_button() === 1)
+                            manager.get_workspace_by_index(index).activate(global.get_current_time());
+                        return Clutter.EVENT_PROPAGATE;
+                    });
                 } else {
                     cell.opacity = 0;
                 }
