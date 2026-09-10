@@ -24,15 +24,16 @@ Cinnamon lays workspaces out in a single row. This adds:
 | Ctrl+Alt+Super+Arrow | move, adding a row or column when at the bottom or right edge |
 | Ctrl+Alt+Shift+Super+Arrow | same, carrying the focused window |
 | Ctrl+Alt+Space | show the grid popup |
-| Ctrl+Alt+Delete | remove the row or column you're in, whichever is empty; both from the bottom-right corner |
+| Ctrl+Alt+Delete | remove the row or column you're in, whichever is empty; both from the bottom-right corner; if only the workspace itself is empty, rename it to "new workspace" |
 | Ctrl+Alt+N | rename the current workspace |
 | Ctrl+Alt+E | Expo: Insert adds a workspace, Delete removes the selected one, Esc closes |
 
 Ctrl+Alt+Delete tries the row first, then the column, and only removes
-one with no windows on any of its workspaces. Otherwise the popup names the
-workspaces that have windows. Cinnamon's own removal (Expo's Delete) still
-works but removes exactly one workspace, so the grid reflows to stay a full
-rectangle.
+one with no windows on any of its workspaces. If neither can go but the
+current workspace has no windows, it is renamed back to "new workspace".
+Otherwise the popup names the workspaces that have windows. Cinnamon's own
+removal (Expo's Delete) still works but removes exactly one workspace, so the
+grid reflows to stay a full rectangle.
 
 ## Install
 

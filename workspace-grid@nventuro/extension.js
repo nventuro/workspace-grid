@@ -18,7 +18,9 @@ const PUSH_WINDOW_MODIFIERS = '<Control><Alt><Shift><Super>';
 // Shows the grid popup without switching workspace.
 const SHOW_GRID_KEY = '<Control><Alt>space';
 // Removes the current row, column, or both from the bottom-right corner,
-// whichever has no windows; refuses with a message in the popup otherwise.
+// whichever has no windows. When neither can go, renames the current
+// workspace back to NEW_WORKSPACE_NAME if it has no windows, and refuses
+// with a message in the popup otherwise.
 const REMOVE_KEY = '<Control><Alt>Delete';
 const MESSAGE_TIMEOUT = 2000;
 // Muffin mirrors every change to the workspace names into the root window's
@@ -253,7 +255,13 @@ function removeRowOrColumn() {
         removeRow = true;
     else if (columnFree)
         removeColumn = true;
-    else {
+    else if (!hasWindows(manager.get_workspace_by_index(index))) {
+        let names = currentNames();
+        names[index] = NEW_WORKSPACE_NAME;
+        writeNames(names);
+        Main.wm.showWorkspaceOSD();
+        return;
+    } else {
         let blocking = [...new Set(occupied([...rowIndices, ...columnIndices]))];
         showMessage('Open windows in ' + blocking.map(i => Main.getWorkspaceName(i)).join(', '));
         return;
