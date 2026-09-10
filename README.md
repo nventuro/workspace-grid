@@ -10,8 +10,8 @@ Cinnamon lays workspaces out in a single row. This adds:
 - Ctrl+Alt+Up/Down navigation inside the grid (Left/Right and the
   Ctrl+Alt+Shift carry-window keys are Cinnamon's own and just work)
 - the grid drawn in the workspace popup and on the panel
-- every new workspace named "new workspace", and a shortcut to rename the
-  current one
+- every new workspace named "new workspace" and drawn in lighter colours in
+  the popup until renamed, and a shortcut to rename the current one
 - a single workspace at login; the grid is rebuilt from there with the push
   keys (a Cinnamon restart within the session keeps it)
 
@@ -61,8 +61,8 @@ and `rename-workspace` into `~/bin/` (executable). Then in System Settings:
 - Keyboard, Shortcuts, System: clear the "Log out" binding so Ctrl+Alt+Delete
   is free
 
-Keys and the popup's cell and text size are constants at the top of
-`workspace-grid@nventuro/extension.js`.
+Keys, the popup's cell and text size, and the cell colours per workspace
+name are constants at the top of `workspace-grid@nventuro/extension.js`.
 
 ## Layout
 

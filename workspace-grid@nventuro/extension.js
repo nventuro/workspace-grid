@@ -34,6 +34,11 @@ const POPUP_CELL_WIDTH = 64;
 const POPUP_CELL_HEIGHT = 36;
 const POPUP_CELL_RADIUS = 4;
 const POPUP_FONT_SIZE = '16pt';
+// Cells of workspaces with these names are drawn in these colours instead of
+// the theme's, one for the active cell and one for the rest.
+const POPUP_CELL_COLORS = new Map([
+    [NEW_WORKSPACE_NAME, { active: '#90bbf0', inactive: '#d3d3d3' }],
+]);
 
 const DIRECTIONS = {
     Up: [-1, 0],
@@ -307,10 +312,16 @@ function redisplayOsdAsGrid() {
                 style_class: 'workspace-switch-osd-indicator',
                 style: `width: ${POPUP_CELL_WIDTH}px; height: ${POPUP_CELL_HEIGHT}px; border-radius: ${POPUP_CELL_RADIUS}px;`,
             });
-            if (index >= count)
+            if (index >= count) {
                 cell.opacity = 0;
-            else if (index === this._activeWorkspaceIndex)
-                cell.add_style_pseudo_class('active');
+            } else {
+                let active = index === this._activeWorkspaceIndex;
+                let colors = POPUP_CELL_COLORS.get(Main.getWorkspaceName(index));
+                if (active)
+                    cell.add_style_pseudo_class('active');
+                if (colors)
+                    cell.style += ` background-color: ${active ? colors.active : colors.inactive};`;
+            }
             column.add_actor(cell);
         }
         this._list.add_actor(column);
