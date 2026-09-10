@@ -8,7 +8,7 @@ const Main = imports.ui.main;
 const WorkspaceOsd = imports.ui.workspaceOsd;
 
 const UUID = 'workspace-grid@nventuro';
-const NEW_WORKSPACE_NAME = 'new workspace';
+const EMPTY_WORKSPACE_NAME = 'empty workspace';
 
 // Ctrl+Alt+arrows move within the grid. These keep going past its edge: down
 // from the bottom row adds a row, right from the last column adds a column.
@@ -19,7 +19,7 @@ const PUSH_WINDOW_MODIFIERS = '<Control><Alt><Shift><Super>';
 const SHOW_GRID_KEY = '<Control><Alt>space';
 // Removes the current row, column, or both from the bottom-right corner,
 // whichever has no windows. When neither can go, renames the current
-// workspace back to NEW_WORKSPACE_NAME if it has no windows, and refuses
+// workspace back to EMPTY_WORKSPACE_NAME if it has no windows, and refuses
 // with a message in the popup otherwise.
 const REMOVE_KEY = '<Control><Alt>Delete';
 const MESSAGE_TIMEOUT = 2000;
@@ -39,7 +39,7 @@ const POPUP_FONT_SIZE = '16pt';
 // Cells of workspaces with these names are drawn in these colours instead of
 // the theme's, one for the active cell and one for the rest.
 const POPUP_CELL_COLORS = new Map([
-    [NEW_WORKSPACE_NAME, { active: '#90bbf0', inactive: '#d3d3d3' }],
+    [EMPTY_WORKSPACE_NAME, { active: '#90bbf0', inactive: '#d3d3d3' }],
 ]);
 
 const DIRECTIONS = {
@@ -129,7 +129,7 @@ function onWorkspaceAdded(manager, index) {
     if (namingSuppressed)
         return;
     let names = currentNames();
-    names[index] = NEW_WORKSPACE_NAME;
+    names[index] = EMPTY_WORKSPACE_NAME;
     writeNames(names);
 }
 
@@ -155,7 +155,7 @@ function addColumn() {
     namingSuppressed = true;
     for (let r = 0; r < rows; r++) {
         appendWorkspace();
-        names.push(NEW_WORKSPACE_NAME);
+        names.push(EMPTY_WORKSPACE_NAME);
     }
     namingSuppressed = false;
 
@@ -257,7 +257,7 @@ function removeRowOrColumn() {
         removeColumn = true;
     else if (!hasWindows(manager.get_workspace_by_index(index))) {
         let names = currentNames();
-        names[index] = NEW_WORKSPACE_NAME;
+        names[index] = EMPTY_WORKSPACE_NAME;
         writeNames(names);
         Main.wm.showWorkspaceOSD();
         return;

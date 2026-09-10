@@ -10,7 +10,7 @@ Cinnamon lays workspaces out in a single row. This adds:
 - Ctrl+Alt+Up/Down navigation inside the grid (Left/Right and the
   Ctrl+Alt+Shift carry-window keys are Cinnamon's own and just work)
 - the grid drawn in the workspace popup and on the panel
-- every new workspace named "new workspace" and drawn in lighter colours in
+- every new workspace named "empty workspace" and drawn in lighter colours in
   the popup until renamed, and a shortcut to rename the current one
 - a single workspace at login; the grid is rebuilt from there with the push
   keys (a Cinnamon restart within the session keeps it)
@@ -24,13 +24,13 @@ Cinnamon lays workspaces out in a single row. This adds:
 | Ctrl+Alt+Super+Arrow | move, adding a row or column when at the bottom or right edge |
 | Ctrl+Alt+Shift+Super+Arrow | same, carrying the focused window |
 | Ctrl+Alt+Space | show the grid popup |
-| Ctrl+Alt+Delete | remove the row or column you're in, whichever is empty; both from the bottom-right corner; if only the workspace itself is empty, rename it to "new workspace" |
+| Ctrl+Alt+Delete | remove the row or column you're in, whichever is empty; both from the bottom-right corner; if only the workspace itself is empty, rename it to "empty workspace" |
 | Ctrl+Alt+N | rename the current workspace |
 | Ctrl+Alt+E | Expo: Insert adds a workspace, Delete removes the selected one, Esc closes |
 
 Ctrl+Alt+Delete tries the row first, then the column, and only removes
 one with no windows on any of its workspaces. If neither can go but the
-current workspace has no windows, it is renamed back to "new workspace".
+current workspace has no windows, it is renamed back to "empty workspace".
 Otherwise the popup names the workspaces that have windows. Cinnamon's own
 removal (Expo's Delete) still works but removes exactly one workspace, so the
 grid reflows to stay a full rectangle.
