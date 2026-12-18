@@ -4,10 +4,12 @@ const GLib = imports.gi.GLib;
 const Meta = imports.gi.Meta;
 const St = imports.gi.St;
 const ByteArray = imports.byteArray;
+const AppletManager = imports.ui.appletManager;
 const Main = imports.ui.main;
 const WorkspaceOsd = imports.ui.workspaceOsd;
 
 const UUID = 'workspace-grid@nventuro';
+const INDICATOR_UUID = 'workspace-grid-indicator@nventuro';
 const EMPTY_WORKSPACE_NAME = 'empty workspace';
 
 // Ctrl+Alt+arrows move within the grid. These keep going past its edge: down
@@ -310,6 +312,9 @@ function redisplayOsdAsGrid() {
     this._labelBin.set_child(this._label);
 
     this._list.destroy_all_children();
+    // The panel applet keeps track of the Claude sessions. Without it on a panel
+    // the cells keep their usual colours.
+    let [indicator] = AppletManager.getRunningInstancesForUuid(INDICATOR_UUID);
     let count = global.workspace_manager.n_workspaces;
     let rows = rowCount();
     for (let c = 0; c < columns; c++) {
@@ -325,9 +330,12 @@ function redisplayOsdAsGrid() {
             } else {
                 let active = index === this._activeWorkspaceIndex;
                 let colors = POPUP_CELL_COLORS.get(Main.getWorkspaceName(index));
+                let readyColor = indicator ? indicator.readyCellColor(index, active) : null;
                 if (active)
                     cell.add_style_pseudo_class('active');
-                if (colors)
+                if (readyColor)
+                    cell.style += ` background-color: ${readyColor};`;
+                else if (colors)
                     cell.style += ` background-color: ${active ? colors.active : colors.inactive};`;
             }
             column.add_actor(cell);

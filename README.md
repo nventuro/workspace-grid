@@ -10,6 +10,10 @@ Cinnamon lays workspaces out in a single row. This adds:
 - Ctrl+Alt+Up/Down navigation inside the grid (Left/Right and the
   Ctrl+Alt+Shift carry-window keys are Cinnamon's own and just work)
 - the grid drawn in the workspace popup and on the panel
+- cells turning orange while every Claude Code session in that workspace is
+  ready, be it finished or asking something; it goes by the terminals'
+  titles, so it also works over ssh, but only for the visible tab of a terminal
+  window
 - every new workspace named "empty workspace" and drawn in lighter colours in
   the popup until renamed, and a shortcut to rename the current one
 - a single workspace at login; the grid is rebuilt from there with the push
@@ -63,7 +67,9 @@ and `rename-workspace` into `~/bin/` (executable). Then in System Settings:
   is free
 
 Keys, the popup's cell and text size, and the cell colours per workspace
-name are constants at the top of `workspace-grid@nventuro/extension.js`.
+name are constants at the top of `workspace-grid@nventuro/extension.js`. The
+orange ones are at the top of `workspace-grid-indicator@nventuro/applet.js`;
+the popup only shows them while that applet is on a panel.
 
 ## Layout
 
